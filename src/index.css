@@ -1,0 +1,233 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-page: #f5f5f7;
+  --bg-card: #ffffff;
+  --glass-bg: rgba(255, 255, 255, 0.72);
+  --glass-border: rgba(0, 0, 0, 0.08);
+  --text-main: #1c1c1e;
+  --text-sub: #8e8e93;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-page: #000000;
+    --bg-card: #1c1c1e;
+    --glass-bg: rgba(28, 28, 30, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.12);
+    --text-main: #f5f5f7;
+    --text-sub: #8e8e93;
+  }
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  background-color: var(--bg-page);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC",
+    "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overscroll-behavior-y: none;
+}
+
+.apple-glass {
+  background: var(--glass-bg);
+  backdrop-filter: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid var(--glass-border);
+}
+
+.toolbar-btn {
+  @apply p-1.5 rounded-xl text-neutral-500 dark:text-neutral-400 transition-all;
+}
+.toolbar-btn:hover {
+  background: rgba(0, 0, 0, 0.05);
+}
+@media (prefers-color-scheme: dark) {
+  .toolbar-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+.toolbar-btn:active {
+  transform: scale(0.93);
+}
+
+/* ===== 编辑器排版（不依赖 @tailwindcss/typography） ===== */
+.ProseMirror {
+  outline: none;
+  min-height: 360px;
+  font-size: 16px;
+  line-height: 1.75;
+  padding: 2px 2px 40px;
+  color: var(--text-main);
+  caret-color: #0a84ff;
+}
+.ProseMirror > * + * {
+  margin-top: 0.6em;
+}
+.ProseMirror p {
+  margin: 0;
+}
+.ProseMirror h1 {
+  font-size: 1.7em;
+  font-weight: 700;
+  line-height: 1.3;
+  margin-top: 0.9em;
+}
+.ProseMirror h2 {
+  font-size: 1.35em;
+  font-weight: 700;
+  line-height: 1.35;
+  margin-top: 0.85em;
+}
+.ProseMirror h3 {
+  font-size: 1.15em;
+  font-weight: 600;
+  margin-top: 0.8em;
+}
+.ProseMirror blockquote {
+  border-left: 3px solid #0a84ff;
+  padding-left: 0.9em;
+  color: var(--text-sub);
+  margin: 0.7em 0;
+}
+.ProseMirror hr {
+  border: none;
+  border-top: 1px solid var(--glass-border);
+  margin: 1.4em 0;
+}
+.ProseMirror ul,
+.ProseMirror ol {
+  padding-left: 1.4em;
+  margin: 0.5em 0;
+}
+.ProseMirror ul {
+  list-style: disc;
+}
+.ProseMirror ol {
+  list-style: decimal;
+}
+.ProseMirror li {
+  margin: 0.2em 0;
+}
+.ProseMirror li p {
+  margin: 0;
+}
+.ProseMirror code {
+  background: rgba(0, 0, 0, 0.06);
+  padding: 0.12em 0.35em;
+  border-radius: 5px;
+  font-size: 0.9em;
+  font-family: "SF Mono", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  .ProseMirror code {
+    background: rgba(255, 255, 255, 0.12);
+  }
+}
+.ProseMirror pre {
+  background: rgba(0, 0, 0, 0.05);
+  padding: 0.8em 1em;
+  border-radius: 12px;
+  overflow-x: auto;
+}
+@media (prefers-color-scheme: dark) {
+  .ProseMirror pre {
+    background: rgba(255, 255, 255, 0.08);
+  }
+}
+.ProseMirror pre code {
+  background: none;
+  padding: 0;
+}
+
+/* 待办列表 */
+.ProseMirror ul[data-type="taskList"] {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.ProseMirror ul[data-type="taskList"] li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55em;
+}
+.ProseMirror ul[data-type="taskList"] li > label {
+  flex: 0 0 auto;
+  margin-top: 0.28em;
+}
+.ProseMirror ul[data-type="taskList"] li > div {
+  flex: 1 1 auto;
+}
+.ProseMirror input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid #c7c7cc;
+  cursor: pointer;
+  position: relative;
+  transition: all 0.15s;
+}
+.ProseMirror input[type="checkbox"]:checked {
+  background: #0a84ff;
+  border-color: #0a84ff;
+}
+.ProseMirror input[type="checkbox"]:checked::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1.5px;
+  width: 5px;
+  height: 9px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.ProseMirror li[data-checked="true"] > div {
+  color: var(--text-sub);
+  text-decoration: line-through;
+}
+
+/* 行内图片 */
+.ProseMirror img {
+  max-width: 100%;
+  height: auto;
+}
+.ProseMirror .ProseMirror-selectednode {
+  outline: none;
+}
+
+/* 滚动条 */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.15);
+  border-radius: 3px;
+}
+@media (prefers-color-scheme: dark) {
+  ::-webkit-scrollbar-thumb {
+    background: rgba(255, 255, 255, 0.2);
+  }
+}
+
+/* 编辑器入场动画 */
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
