@@ -19,8 +19,11 @@ interface Props {
 export const TodoView: React.FC<Props> = ({
   todos, today, onToggleTodo, onDeleteTodo, onAddTodo,
 }) => {
+  const carryOverTodos = todos
+    .filter(t => t.due_date < today && t.is_completed === 0 && t.carry_over === 1)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date));
   const todayTodos = todos.filter(t => t.due_date === today);
-  const pendingToday = todayTodos.filter(t => t.is_completed === 0);
+  const pendingToday = [...carryOverTodos, ...todayTodos.filter(t => t.is_completed === 0)];
   const doneToday = todayTodos.filter(t => t.is_completed === 1);
   const [draft, setDraft] = useState('');
 
@@ -46,7 +49,7 @@ export const TodoView: React.FC<Props> = ({
       </button>
       <div className="flex-1 min-w-0">
         <div className={`text-[14px] ${t.is_completed ? 'line-through text-neutral-400' : ''}`}>{t.content}</div>
-        {t.due_date !== today && <div className="text-[10px] text-neutral-400 mt-0.5">{t.due_date}</div>}
+        {t.due_date !== today && <div className={`text-[10px] mt-0.5 ${t.due_date < today ? 'text-amber-500' : 'text-neutral-400'}`}>{t.due_date < today ? `顺延自 ${t.due_date}` : t.due_date}</div>}
       </div>
       <button onClick={() => onDeleteTodo(t)} className="text-neutral-300 hover:text-red-400 transition shrink-0">
         <Trash2 size={14} />
@@ -70,7 +73,7 @@ export const TodoView: React.FC<Props> = ({
             <span className="text-[10px] text-neutral-400">{today}</span>
           </div>
           <div className="space-y-1.5">
-            {todayTodos.length === 0 && <p className="text-xs text-neutral-400 py-1">今天还没有待办</p>}
+            {pendingToday.length === 0 && doneToday.length === 0 && <p className="text-xs text-neutral-400 py-1">今天还没有待办</p>}
             {[...pendingToday, ...doneToday].map(t => <Row key={t.id} t={t} />)}
           </div>
 

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Tag as TagIcon } from 'lucide-react';
 import { parseTags, stringifyTags, Diary } from '../lib/storage';
 import { WEATHERS, MOODS } from '../lib/ui';
@@ -11,14 +11,15 @@ interface Props {
   onPatch: (patch: Partial<Diary>) => void;
 }
 
-/**
- * 注意：本组件必须是模块级定义。
- * 之前定义在 App() 函数体内，App 每次重渲染都会产生新的组件类型，
- * React 会把整棵子树卸载重建 —— 这正是「编辑器每输入几个字就闪一下」的根因。
- */
 export const EditorPage: React.FC<Props> = ({
   diary, onClose, onSave, onPatch,
 }) => {
+  const [tagDraft, setTagDraft] = useState(() => parseTags(diary.tags).join(', '));
+
+  useEffect(() => {
+    setTagDraft(parseTags(diary.tags).join(', '));
+  }, [diary.id]);
+
   return (
     <div className="fixed inset-0 z-50 flex flex-col bg-[var(--bg-page)] animate-[slideUp_.28s_ease-out]">
       <div className="flex items-center gap-2 px-4 pt-4 pb-2">
@@ -71,9 +72,11 @@ export const EditorPage: React.FC<Props> = ({
           <div className="flex items-center gap-1.5 flex-1 min-w-[120px]">
             <TagIcon size={13} className="text-neutral-400 shrink-0" />
             <input
-              value={parseTags(diary.tags).join(', ')}
+              value={tagDraft}
               onChange={e => {
-                const raw = e.target.value.split(',').map(s => s.trim()).filter(Boolean);
+                const val = e.target.value;
+                setTagDraft(val);
+                const raw = val.split(/[,，]/).map(s => s.trim()).filter(Boolean);
                 onPatch({ tags: stringifyTags(raw) });
               }}
               placeholder="标签（逗号分隔）…"

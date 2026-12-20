@@ -13,6 +13,7 @@ const ResizableImageView: React.FC<NodeViewProps> = ({
   const imgRef = useRef<HTMLImageElement>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [resolvedSrc, setResolvedSrc] = useState<string>('');
+  const [loadFailed, setLoadFailed] = useState(false);
   const [resizingWidth, setResizingWidth] = useState<number | null>(null);
   const lastSrcRef = useRef<string>('');
 
@@ -24,10 +25,23 @@ const ResizableImageView: React.FC<NodeViewProps> = ({
     }
     if (lastSrcRef.current === src && resolvedSrc) return;
     lastSrcRef.current = src;
+    setLoadFailed(false);
     let alive = true;
     Promise.resolve(storage.resolveImageUrl(src))
-      .then((url) => { if (alive) setResolvedSrc(url); })
-      .catch(() => { if (alive) setResolvedSrc(''); });
+      .then((url) => {
+        if (!alive) return;
+        if (url) {
+          setResolvedSrc(url);
+        } else {
+          setResolvedSrc('');
+          setLoadFailed(true);
+        }
+      })
+      .catch(() => {
+        if (!alive) return;
+        setResolvedSrc('');
+        setLoadFailed(true);
+      });
     return () => { alive = false; };
   }, [src]);
 
@@ -174,18 +188,19 @@ const ResizableImageView: React.FC<NodeViewProps> = ({
           onClick={selectThisNode}
           className={`relative rounded-2xl overflow-hidden ${selected ? 'ring-2 ring-blue-500/80' : ''}`}
         >
-          {resolvedSrc ? (
+          {resolvedSrc && !loadFailed ? (
             <img
               ref={imgRef}
               src={resolvedSrc}
               alt={alt || ''}
               draggable={false}
+              onError={() => setLoadFailed(true)}
               onDoubleClick={(e) => { e.stopPropagation(); e.preventDefault(); setIsFullscreen(true); }}
               className="w-full h-auto block cursor-pointer rounded-2xl select-none"
             />
           ) : (
-            <div className="w-full h-40 rounded-2xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-xs text-neutral-400">
-              {src ? '图片加载中…' : '图片缺失'}
+            <div className="w-full h-40 rounded-2xl bg-black/5 dark:bg-white/10 flex items-center justify-center text-xs text-neutral-400 px-3 text-center">
+              {loadFailed ? '图片加载失败，请重试插入' : src ? '图片加载中…' : '图片缺失'}
             </div>
           )}
 

@@ -14,7 +14,6 @@ export interface Diary {
   deleted: number;         // 0 | 1
 }
 
-/** 把 tags 字段安全解析成数组（脏数据一律兜底成空数组） */
 export function parseTags(tags?: string | null): string[] {
   if (!tags) return [];
   try {
@@ -22,8 +21,7 @@ export function parseTags(tags?: string | null): string[] {
     if (Array.isArray(arr)) return arr.filter((t): t is string => typeof t === 'string' && !!t.trim());
     return [];
   } catch {
-    // 兼容早期可能写的逗号分隔格式
-    return tags.split(',').map(s => s.trim()).filter(Boolean);
+    return tags.split(/[,，]/).map(s => s.trim()).filter(Boolean);
   }
 }
 
@@ -49,17 +47,42 @@ export interface IStorageAdapter {
   getDiaries(): Promise<Diary[]>;
   saveTodo(todo: Partial<TodoItem> & { content: string; due_date: string }): Promise<TodoItem>;
   getTodos(): Promise<TodoItem[]>;
-  /** 保存图片，返回可写入正文的“持久化引用”（相对路径或 idb:// 路径） */
   saveImage(diaryId: string, file: File): Promise<string>;
-  /** 把持久化引用解析成当前环境可直接用于 <img src> 的 URL */
   resolveImageUrl(ref: string): Promise<string>;
 }
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 
-/** 浏览器端：图片以 Blob 存 IndexedDB，正文只存 idb://images/... 引用 */
 const IDB_SCHEME = 'idb://';
 const blobUrlCache = new Map<string, string>();
+
+function inferExt(file: File): string {
+  const fromName = file.name.includes('.') ? file.name.split('.').pop()?.toLowerCase() : '';
+  if (fromName && /^[a-z0-9]{2,5}$/.test(fromName)) return fromName;
+  const map: Record<string, string> = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+    'image/heic': 'heic',
+    'image/svg+xml': 'svg',
+  };
+  return map[file.type] || 'png';
+}
+
+function inferMime(path: string): string {
+  const ext = path.split('.').pop()?.toLowerCase() || '';
+  const map: Record<string, string> = {
+    jpg: 'image/jpeg',
+    jpeg: 'image/jpeg',
+    png: 'image/png',
+    webp: 'image/webp',
+    gif: 'image/gif',
+    svg: 'image/svg+xml',
+    heic: 'image/heic',
+  };
+  return map[ext] || 'image/png';
+}
 
 class BrowserStorageAdapter implements IStorageAdapter {
   private dbPromise: Promise<IDBDatabase> | null = null;
@@ -67,7 +90,7 @@ class BrowserStorageAdapter implements IStorageAdapter {
   private getDB(): Promise<IDBDatabase> {
     if (!this.dbPromise) {
       this.dbPromise = new Promise((resolve, reject) => {
-        const req = indexedDB.open('MooAltDB', 1);
+        const req = indexedDB.open('MooDailyDB', 1);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains('diaries')) db.createObjectStore('diaries', { keyPath: 'id' });
@@ -86,7 +109,6 @@ class BrowserStorageAdapter implements IStorageAdapter {
   async saveDiary(input: Partial<Diary> & { diary_date: string }): Promise<Diary> {
     const db = await this.getDB();
     const now = Date.now();
-    // 读取已有记录，保证局部 patch（比如只改 mood）不会把别的字段冲掉
     const existing = input.id
       ? await new Promise<Diary | undefined>((res, rej) => {
           const req = db.transaction('diaries').objectStore('diaries').get(input.id!);
@@ -158,31 +180,42 @@ class BrowserStorageAdapter implements IStorageAdapter {
 
   async saveImage(diaryId: string, file: File): Promise<string> {
     const db = await this.getDB();
-    const ext = file.name.split('.').pop() || 'png';
+    const ext = inferExt(file);
+    const mime = file.type || inferMime(ext);
     const relPath = `images/${diaryId}/${uuidv4()}.${ext}`;
+    const buffer = await file.arrayBuffer();
+    // 同时存 ArrayBuffer 和 mime，兼容所有移动/桌面浏览器 WebView
     await new Promise<void>((res, rej) => {
       const tx = db.transaction('images', 'readwrite');
-      tx.objectStore('images').put({ path: relPath, blob: file });
+      tx.objectStore('images').put({ path: relPath, buffer, type: mime });
       tx.oncomplete = () => res();
       tx.onerror = () => rej(tx.error);
     });
-    // 返回持久化引用，而不是 blob: URL —— blob URL 刷新即失效
+    const url = URL.createObjectURL(new Blob([buffer], { type: mime }));
+    blobUrlCache.set(relPath, url);
     return IDB_SCHEME + relPath;
   }
 
   async resolveImageUrl(ref: string): Promise<string> {
     if (!ref) return '';
-    if (!ref.startsWith(IDB_SCHEME)) return ref; // 已是 http/data/blob
+    if (!ref.startsWith(IDB_SCHEME)) return ref;
     const relPath = ref.slice(IDB_SCHEME.length);
     const cached = blobUrlCache.get(relPath);
     if (cached) return cached;
 
     const db = await this.getDB();
-    const blob = await new Promise<Blob | undefined>((res, rej) => {
+    const record = await new Promise<any>((res, rej) => {
       const req = db.transaction('images').objectStore('images').get(relPath);
-      req.onsuccess = () => res((req.result?.blob as Blob) || undefined);
+      req.onsuccess = () => res(req.result);
       req.onerror = () => rej(req.error);
     });
+    if (!record) return '';
+    let blob: Blob | null = null;
+    if (record.buffer) {
+      blob = new Blob([record.buffer], { type: record.type || inferMime(relPath) });
+    } else if (record.blob instanceof Blob) {
+      blob = record.blob;
+    }
     if (!blob) return '';
     const url = URL.createObjectURL(blob);
     blobUrlCache.set(relPath, url);
@@ -196,7 +229,6 @@ class TauriStorageAdapter implements IStorageAdapter {
   async init() {
     const Database = (await import('@tauri-apps/plugin-sql')).default;
     this.db = await Database.load('sqlite:app.db');
-    // SQLite 自动加列，不报错就行
     await this.db.execute(`
       CREATE TABLE IF NOT EXISTS diaries (
         id TEXT PRIMARY KEY,
@@ -224,17 +256,15 @@ class TauriStorageAdapter implements IStorageAdapter {
         deleted INTEGER DEFAULT 0
       );
     `);
-    // 老库补列：SQLite 没有 ADD COLUMN IF NOT EXISTS，只能靠 catch 兜
     try {
       await this.db.execute('ALTER TABLE diaries ADD COLUMN tags TEXT');
     } catch {
-      /* 列已存在，忽略 */
+      /* 列已存在 */
     }
   }
 
   async saveDiary(input: Partial<Diary> & { diary_date: string }): Promise<Diary> {
     const now = Date.now();
-    // 已有记录 → 读出合并，避免局部 patch 把其他字段写成空
     let existing: Diary | undefined;
     if (input.id) {
       const rows = (await this.db.select('SELECT * FROM diaries WHERE id = $1', [input.id])) as Diary[];
@@ -294,8 +324,8 @@ class TauriStorageAdapter implements IStorageAdapter {
 
   async saveImage(diaryId: string, file: File): Promise<string> {
     const { writeFile, mkdir, BaseDirectory } = await import('@tauri-apps/plugin-fs');
-
-    const ext = file.name.split('.').pop() || 'png';
+    const ext = inferExt(file);
+    const mime = file.type || inferMime(ext);
     const relDir = `images/${diaryId}`;
     const relPath = `${relDir}/${uuidv4()}.${ext}`;
 
@@ -303,16 +333,31 @@ class TauriStorageAdapter implements IStorageAdapter {
     const bytes = new Uint8Array(await file.arrayBuffer());
     await writeFile(relPath, bytes, { baseDir: BaseDirectory.AppData });
 
-    // 正文只存相对路径，不存绝对路径（换机器/换安装目录也不会挂）
+    // 写入缓存，插入后秒显示，同时避免 Android WebView assetProtocol 偶发加载失败
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
+    blobUrlCache.set(relPath, url);
     return relPath;
   }
 
   async resolveImageUrl(ref: string): Promise<string> {
     if (!ref) return '';
     if (/^(https?|data|blob|asset):/.test(ref)) return ref;
-    const { appDataDir, join } = await import('@tauri-apps/api/path');
-    const { convertFileSrc } = await import('@tauri-apps/api/core');
-    return convertFileSrc(await join(await appDataDir(), ref));
+    const cached = blobUrlCache.get(ref);
+    if (cached) return cached;
+
+    try {
+      // 优先直接用 plugin-fs 读字节生成 Blob URL（Windows + Android WebView 最稳，不依赖 assetProtocol）
+      const { readFile, BaseDirectory } = await import('@tauri-apps/plugin-fs');
+      const bytes = await readFile(ref, { baseDir: BaseDirectory.AppData });
+      const url = URL.createObjectURL(new Blob([bytes], { type: inferMime(ref) }));
+      blobUrlCache.set(ref, url);
+      return url;
+    } catch {
+      // 兜底：走 assetProtocol
+      const { appDataDir, join } = await import('@tauri-apps/api/path');
+      const { convertFileSrc } = await import('@tauri-apps/api/core');
+      return convertFileSrc(await join(await appDataDir(), ref));
+    }
   }
 }
 

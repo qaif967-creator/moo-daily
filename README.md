@@ -1,4 +1,4 @@
-# Moo-Alt
+# Moo Daily
 
 本地优先的日记 + 待办 + 日历应用。React 18 + Tiptap + Tauri 2，一套核心代码复用桌面端与移动端。
 
@@ -22,7 +22,7 @@ npm run tauri    # 桌面端开发（需 Rust 环境）
 
 ## 打包
 
-推送到 `main` 分支，`.github/workflows/release.yml` 会在 GitHub Actions 的 Windows runner 上自动编译，产出 NSIS `.exe` 安装包并上传为 Artifact。
+推送到 `main` 分支，`.github/workflows/release.yml` 会在 GitHub Actions 的 Windows runner 上自动编译，同时在 Windows 和 Ubuntu runner 上自动编译，产出 Windows `.exe` 安装包和 Android `.apk` 并上传为 Artifact。
 
 ## 数据存储
 

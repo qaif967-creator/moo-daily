@@ -93,12 +93,19 @@ export const DiaryEditor: React.FC<Props> = ({ diaryId, initialContent, onChange
     const files = Array.from(e.target.files || []);
     if (!files.length || !editor) return;
     for (const file of files) {
-      if (!file.type.startsWith('image/')) continue;
-      const ref = await storage.saveImage(diaryId, file);
-      editor.chain().focus().insertContent({
-        type: 'resizableImage',
-        attrs: { src: ref, width: 360, align: 'center', alt: '' },
-      }).run();
+      try {
+        if (!file.type.startsWith('image/') && !/\.(png|jpe?g|webp|gif|heic|svg)$/i.test(file.name)) {
+          continue;
+        }
+        const ref = await storage.saveImage(diaryId, file);
+        editor.chain().focus().insertContent({
+          type: 'resizableImage',
+          attrs: { src: ref, width: 360, align: 'center', alt: '' },
+        }).run();
+      } catch (err) {
+        console.error('图片保存失败:', err);
+        window.alert(`图片保存失败：${err instanceof Error ? err.message : String(err)}`);
+      }
     }
     e.target.value = '';
   };

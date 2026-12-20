@@ -1,4 +1,4 @@
-name: Build Windows Installer
+name: Build Moo Daily (Windows + Android)
 
 on:
   push:
@@ -9,7 +9,8 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  build-windows:
+    name: Build Windows Installer (.exe)
     runs-on: windows-latest
 
     steps:
@@ -37,16 +38,16 @@ jobs:
       - name: Build frontend
         run: npm run build
 
-      - name: Build Tauri app
+      - name: Build Tauri Windows app
         uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
           projectPath: ./
           tagName: v__VERSION__
-          releaseName: 'Moo-Alt v__VERSION__'
-          releaseBody: 'Windows NSIS Installer'
-          releaseDraft: true
+          releaseName: 'Moo Daily v__VERSION__'
+          releaseBody: 'Moo Daily Windows NSIS Installer & Android APK'
+          releaseDraft: false
           prerelease: false
           args: --target x86_64-pc-windows-msvc
 
@@ -54,5 +55,87 @@ jobs:
         uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: moo-alt-windows-installer
+          name: moo-daily-windows-installer
           path: src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+
+  build-android:
+    name: Build Android APK (.apk)
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install NDK
+        run: sdkmanager "ndk;27.0.12077973" "platforms;android-34" "build-tools;34.0.0"
+
+      - name: Set NDK_HOME
+        run: echo "NDK_HOME=$ANDROID_SDK_ROOT/ndk/27.0.12077973" >> $GITHUB_ENV
+
+      - name: Setup Rust with Android targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: stable
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build frontend
+        run: npm run build
+
+      - name: Init Tauri Android project
+        run: npx tauri android init --ci
+
+      - name: Build Android APK (aarch64)
+        run: npx tauri android build --apk --target aarch64
+
+      - name: Sign APK (temp self-signed keystore if unsigned)
+        run: |
+          set -e
+          APK_DIR="src-tauri/gen/android/app/build/outputs/apk"
+          echo "=== APK files ==="
+          find "$APK_DIR" -name "*.apk" -print || true
+          UNSIGNED=$(find "$APK_DIR" -name "*-unsigned.apk" -print || true)
+          if [ -z "$UNSIGNED" ]; then
+            echo "No unsigned APK found - build is already signed."
+            exit 0
+          fi
+          BT="$ANDROID_SDK_ROOT/build-tools/34.0.0"
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/moo-daily.keystore" \
+            -alias moo-daily -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass moo-daily-temp -keypass moo-daily-temp \
+            -dname "CN=Moo Daily, OU=Dev, O=Moo Daily, L=NA, S=NA, C=CN"
+          for apk in $UNSIGNED; do
+            echo "Signing $apk"
+            "$BT/zipalign" -f -p 4 "$apk" "${apk%-unsigned.apk}-aligned.apk"
+            "$BT/apksigner" sign --ks "$RUNNER_TEMP/moo-daily.keystore" \
+              --ks-key-alias moo-daily --ks-pass pass:moo-daily-temp \
+              --key-pass pass:moo-daily-temp \
+              --out "${apk%-unsigned.apk}-signed.apk" "${apk%-unsigned.apk}-aligned.apk"
+            rm -f "$apk" "${apk%-unsigned.apk}-aligned.apk"
+          done
+          echo "=== signed files ==="
+          find "$APK_DIR" -name "*.apk" -print
+
+      - name: Upload Android APK Artifact
+        uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: moo-daily-android-apk
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error
