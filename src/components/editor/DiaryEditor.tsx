@@ -11,7 +11,7 @@ import TaskItem from '@tiptap/extension-task-item';
 import {
   Bold, Italic, Underline as UnderlineIcon, Highlighter, CheckSquare, ImagePlus,
   AlignLeft, AlignCenter, AlignRight, Heading2, Heading3, Quote, Minus,
-  List, ListOrdered, Undo2, Redo2, Strikethrough,
+  List, ListOrdered, Undo2, Redo2, Strikethrough, Sparkles,
 } from 'lucide-react';
 import { ResizableImage } from './ResizableImage';
 import { FontSize, FontFamily } from './textStyleExt';
@@ -31,7 +31,7 @@ const FONT_FAMILIES = [
   { label: '黑体', value: '"Heiti SC", "SimHei", sans-serif' },
   { label: '等宽', value: '"SF Mono", Menlo, Consolas, monospace' },
 ];
-const COLORS = ['#000000', '#6b7280', '#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+const COLORS = ['#4a3f3b', '#9c8c86', '#eb6f92', '#f4a261', '#6ab09a', '#7c9ed9', '#a88bd1', '#e88fb4'];
 
 export const DiaryEditor: React.FC<Props> = ({ diaryId, initialContent, onChange }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -110,9 +110,49 @@ export const DiaryEditor: React.FC<Props> = ({ diaryId, initialContent, onChange
     e.target.value = '';
   };
 
+  // 一键自动排版：连续多张图片自动排成精致双列拼图，单张图片自动居中/柔和缩放
+  const handleAutoLayout = () => {
+    if (!editor) return;
+    const { state, view } = editor;
+    const nodes: { node: any; pos: number }[] = [];
+    state.doc.forEach((child, offset) => {
+      nodes.push({ node: child, pos: offset });
+    });
+    const tr = state.tr;
+    let i = 0;
+    let changed = false;
+    while (i < nodes.length) {
+      if (nodes[i].node.type.name === 'resizableImage') {
+        let j = i;
+        while (j < nodes.length && nodes[j].node.type.name === 'resizableImage') j++;
+        const runLen = j - i;
+        if (runLen >= 2) {
+          for (let k = i; k < j; k++) {
+            tr.setNodeMarkup(nodes[k].pos, undefined, {
+              ...nodes[k].node.attrs,
+              align: 'half',
+            });
+            changed = true;
+          }
+        } else {
+          tr.setNodeMarkup(nodes[i].pos, undefined, {
+            ...nodes[i].node.attrs,
+            align: 'center',
+            width: 320,
+          });
+          changed = true;
+        }
+        i = j;
+      } else {
+        i++;
+      }
+    }
+    if (changed) view.dispatch(tr);
+  };
+
   if (!editor) return null;
 
-  const btn = (active: boolean) => `toolbar-btn ${active ? 'bg-blue-500/15 text-blue-500' : ''}`;
+  const btn = (active: boolean) => `toolbar-btn ${active ? 'bg-[#f28ba8]/20 text-[#eb6f92]' : ''}`;
 
   return (
     <div className="flex flex-col gap-3">
@@ -195,7 +235,8 @@ export const DiaryEditor: React.FC<Props> = ({ diaryId, initialContent, onChange
 
         <div className="w-px h-4 bg-black/10 dark:bg-white/15 mx-0.5" />
 
-        <button onClick={() => fileInputRef.current?.click()} className="toolbar-btn text-blue-500" title="插入图片"><ImagePlus size={16} /></button>
+        <button onClick={() => fileInputRef.current?.click()} className="toolbar-btn !text-[#eb6f92]" title="插入图片"><ImagePlus size={16} /></button>
+        <button onClick={handleAutoLayout} className="toolbar-btn !text-[#e09f5c] flex items-center gap-1 text-[11px] px-2" title="一键自动排版"><Sparkles size={14} />排版</button>
 
         <div className="flex-1" />
         <button onClick={() => editor.chain().focus().undo().run()} className="toolbar-btn" title="撤销"><Undo2 size={16} /></button>

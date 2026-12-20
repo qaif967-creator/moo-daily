@@ -51,24 +51,24 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
 
   return (
     <div className="pb-32">
-      <header className="px-5 pt-8 pb-4 space-y-3">
+      <header className="px-5 safe-top pb-4 space-y-3">
         <div className="flex items-center justify-between">
-          <h1 className="text-[28px] font-bold tracking-tight">时间轴</h1>
+          <h1 className="text-[28px] font-bold tracking-tight flex items-center gap-2">时间轴 <span className="text-lg">🐱</span></h1>
           <button
             onClick={() => setShowFilters(!showFilters)}
-            className={`p-2 rounded-xl transition active:scale-90 ${showFilters ? 'bg-blue-500/15 text-blue-500' : 'text-neutral-400 hover:bg-black/5 dark:hover:bg-white/10'}`}
+            className={`p-2 rounded-xl transition active:scale-90 ${showFilters ? 'bg-[#f28ba8]/15 text-[#eb6f92]' : 'text-[#9c8c86] hover:bg-black/5 dark:hover:bg-white/10'}`}
           >
             <SlidersHorizontal size={20} />
           </button>
         </div>
 
         <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9c8c86]" />
           <input
             value={searchQuery}
             onChange={e => setSearchQuery(e.target.value)}
             placeholder="搜索标题或正文…"
-            className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.07] text-[13px] outline-none focus:ring-2 ring-blue-400"
+            className="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-black/[0.04] dark:bg-white/[0.07] text-[13px] outline-none focus:ring-2 ring-[#f28ba8]"
           />
         </div>
 
@@ -84,7 +84,7 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                       key={key || 'all'}
                       onClick={() => setFilterMood(key)}
                       className={`px-3 py-1.5 rounded-xl text-[12px] transition active:scale-90
-                        ${active ? 'bg-blue-500 text-white font-medium' : 'bg-black/5 dark:bg-white/10 text-neutral-400'}`}
+                        ${active ? 'bg-[#f28ba8] text-white font-medium' : 'bg-black/5 dark:bg-white/10 text-[#9c8c86]'}`}
                     >
                       {key === '' ? '全部' : moodOf(key)?.label}
                     </button>
@@ -101,7 +101,7 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                     setShowTagInput(!showTagInput);
                     if (!showTagInput) setTimeout(() => tagInputRef.current?.focus(), 100);
                   }}
-                  className="text-[11px] text-blue-500 flex items-center gap-0.5 active:scale-95 transition"
+                  className="text-[11px] text-[#eb6f92] flex items-center gap-0.5 active:scale-95 transition"
                 >
                   <Plus size={10} /> {showTagInput ? '取消' : '添加'}
                 </button>
@@ -109,14 +109,14 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
 
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {filterTag ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-500/15 text-blue-500 text-[11px]">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#f28ba8]/15 text-[#eb6f92] text-[11px]">
                     #{filterTag}
                     <button onClick={() => setFilterTag('')} className="hover:text-red-500 transition">
                       <X size={10} />
                     </button>
                   </span>
                 ) : (
-                  <span className="text-[11px] text-neutral-400">未筛选标签</span>
+                  <span className="text-[11px] text-[#9c8c86]">未筛选标签</span>
                 )}
               </div>
 
@@ -134,7 +134,7 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                       }
                     }}
                     placeholder="输入标签名（回车确认）…"
-                    className="flex-1 px-3 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.07] text-[12px] outline-none focus:ring-2 ring-blue-400"
+                    className="flex-1 px-3 py-1.5 rounded-xl bg-black/[0.04] dark:bg-white/[0.07] text-[12px] outline-none focus:ring-2 ring-[#f28ba8]"
                   />
                   <button
                     onClick={() => {
@@ -144,7 +144,7 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                         setShowTagInput(false);
                       }
                     }}
-                    className="px-3 py-1.5 rounded-xl bg-blue-500 text-white text-[12px] active:scale-95 transition"
+                    className="px-3 py-1.5 rounded-xl bg-[#f28ba8] text-white text-[12px] active:scale-95 transition"
                   >
                     确定
                   </button>
@@ -171,22 +171,22 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
           </div>
         )}
 
-        <p className="text-xs text-neutral-400">
+        <p className="text-xs text-[#9c8c86]">
           {filteredDiaries.length > 0 ? `共 ${filteredDiaries.length} 篇记录` : '没有符合条件的日记'}
         </p>
       </header>
 
-      {!ready && <p className="text-center text-neutral-400 pt-16 text-sm">加载中…</p>}
+      {!ready && <p className="text-center text-[#9c8c86] pt-16 text-sm">加载中…</p>}
 
       {ready && sortedDates.length === 0 && (
         <div className="px-5 pt-16 text-center">
-          <p className="text-neutral-400 text-sm">
+          <p className="text-[#9c8c86] text-sm">
             {diaries.length === 0 ? '还没有日记' : '没有符合条件的日记'}
           </p>
           {diaries.length === 0 && (
             <button
               onClick={() => onCreate(today)}
-              className="mt-4 px-5 py-2.5 rounded-2xl bg-blue-500 text-white text-sm font-medium active:scale-95 transition-transform"
+              className="mt-4 px-5 py-2.5 rounded-2xl bg-[#f28ba8] text-white text-sm font-medium active:scale-95 transition-transform"
             >
               写第一篇
             </button>
@@ -199,7 +199,7 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
           <section key={date}>
             <div className="flex items-baseline gap-2 mb-2.5">
               <span className="text-sm font-semibold">{humanDate(date)}</span>
-              <span className="text-[11px] text-neutral-400">{date}</span>
+              <span className="text-[11px] text-[#9c8c86]">{date}</span>
             </div>
             <div className="space-y-2.5">
               {grouped.get(date)!.map(d => {
@@ -212,17 +212,17 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                   <button
                     key={d.id}
                     onClick={() => onOpenDiary(d)}
-                    className="w-full text-left p-4 rounded-3xl apple-glass active:scale-[0.99] transition-transform"
+                    className="w-full text-left p-4 rounded-[26px] cute-card active:scale-[0.99] transition-transform"
                   >
                     <div className="flex items-start gap-2 flex-wrap">
                       <div className="font-semibold text-[15px] flex-1 truncate">
                         {d.title || '（无标题）'}
                       </div>
-                      {W && <W.Icon size={14} className="text-neutral-400 mt-0.5 shrink-0" />}
+                      {W && <W.Icon size={14} className="text-[#9c8c86] mt-0.5 shrink-0" />}
                       {M && <M.Icon size={14} className={`${M.color} mt-0.5 shrink-0`} />}
                     </div>
                     {text && (
-                      <p className="text-[13px] text-neutral-500 dark:text-neutral-400 mt-1.5 line-clamp-3 leading-relaxed">
+                      <p className="text-[13px] text-neutral-500 dark:text-[#9c8c86] mt-1.5 line-clamp-3 leading-relaxed">
                         {text}
                       </p>
                     )}
@@ -234,12 +234,12 @@ export const TimelineView: React.FC<Props> = ({ diaries, ready, today, onCreate,
                           </span>
                         ))}
                         {tags.length > 3 && (
-                          <span className="text-[10px] text-neutral-400">+{tags.length - 3}</span>
+                          <span className="text-[10px] text-[#9c8c86]">+{tags.length - 3}</span>
                         )}
                       </div>
                     )}
                     {imgs > 0 && (
-                      <div className="mt-2 flex items-center gap-1 text-[11px] text-neutral-400">
+                      <div className="mt-2 flex items-center gap-1 text-[11px] text-[#9c8c86]">
                         <ImageIcon size={12} /> {imgs} 张图片
                       </div>
                     )}

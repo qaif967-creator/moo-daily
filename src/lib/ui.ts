@@ -52,9 +52,9 @@ export const WEATHERS = [
 ];
 
 export const MOODS = [
-  { key: 'happy', label: '开心', Icon: Smile, color: 'text-emerald-500' },
-  { key: 'calm', label: '平静', Icon: Meh, color: 'text-sky-500' },
-  { key: 'sad', label: '低落', Icon: Frown, color: 'text-amber-500' },
+  { key: 'happy', label: '喵开心', Icon: Smile, color: 'text-rose-400' },
+  { key: 'calm', label: '喵乖巧', Icon: Meh, color: 'text-amber-400' },
+  { key: 'sad', label: '喵委屈', Icon: Frown, color: 'text-indigo-400' },
 ];
 
 export const weatherOf = (key?: string) => WEATHERS.find(w => w.key === key);
