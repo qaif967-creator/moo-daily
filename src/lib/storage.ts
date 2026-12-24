@@ -9,9 +9,52 @@ export interface Diary {
   mood?: string;
   weather?: string;
   tags?: string;           // JSON 数组字符串，如 '["工作","生活"]'
+  split_rows?: string;     // JSON 数组字符串：双槽图文混排行（见 parseSplitRows）
+  bg_preset?: number;      // 正文背景色卡索引 0-3
+  font_preset?: string;    // 正文字体：system | sans | serif
   created_at: number;
   updated_at: number;
   deleted: number;         // 0 | 1
+}
+
+/** 双槽混排：每一行左右两格，每格可独立放图片或写文字 */
+export type SlotType = 'text' | 'image' | 'empty';
+export interface SplitSlot {
+  type: SlotType;
+  content?: string;        // text: 纯文本；image: storage 引用路径（images/{diaryId}/{uuid}.ext 或 idb://）
+}
+export interface SplitRow {
+  id: string;
+  left: SplitSlot;
+  right: SplitSlot;
+}
+
+export function parseSplitRows(raw?: string | null): SplitRow[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((r): r is SplitRow => !!r && typeof r === 'object' && !!r.left && !!r.right)
+      .map(r => ({
+        id: typeof r.id === 'string' && r.id ? r.id : uuidv4(),
+        left: normalizeSlot(r.left),
+        right: normalizeSlot(r.right),
+      }));
+    } catch {
+    return [];
+    }
+}
+
+function normalizeSlot(s: any): SplitSlot {
+  if (!s || typeof s !== 'object') return { type: 'empty' };
+  if (s.type === 'image' && typeof s.content === 'string' && s.content) {
+    return { type: 'image', content: s.content };
+  }
+  if (s.type === 'text') {
+    return { type: 'text', content: typeof s.content === 'string' ? s.content : '' };
+  }
+  return { type: 'empty' };
 }
 
 export function parseTags(tags?: string | null): string[] {
@@ -41,6 +84,17 @@ export interface TodoItem {
   deleted: number;
 }
 
+/** 纪念日（纪念航线） */
+export interface Anniversary {
+  id: string;
+  title: string;
+  ann_date: string;        // 'YYYY-MM-DD'
+  pinned: number;          // 0 | 1，是否置顶到磁带卡
+  sort_order: number;
+  created_at: number;
+  deleted: number;
+}
+
 export interface IStorageAdapter {
   init(): Promise<void>;
   saveDiary(diary: Partial<Diary> & { diary_date: string }): Promise<Diary>;
@@ -49,6 +103,8 @@ export interface IStorageAdapter {
   getTodos(): Promise<TodoItem[]>;
   saveImage(diaryId: string, file: File): Promise<string>;
   resolveImageUrl(ref: string): Promise<string>;
+  saveAnniversary(a: Partial<Anniversary> & { title: string; ann_date: string }): Promise<Anniversary>;
+  getAnniversaries(): Promise<Anniversary[]>;
 }
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
@@ -90,12 +146,13 @@ class BrowserStorageAdapter implements IStorageAdapter {
   private getDB(): Promise<IDBDatabase> {
     if (!this.dbPromise) {
       this.dbPromise = new Promise((resolve, reject) => {
-        const req = indexedDB.open('MooDailyDB', 1);
+        const req = indexedDB.open('MooDailyDB', 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains('diaries')) db.createObjectStore('diaries', { keyPath: 'id' });
           if (!db.objectStoreNames.contains('todos')) db.createObjectStore('todos', { keyPath: 'id' });
           if (!db.objectStoreNames.contains('images')) db.createObjectStore('images', { keyPath: 'path' });
+          if (!db.objectStoreNames.contains('anniversaries')) db.createObjectStore('anniversaries', { keyPath: 'id' });
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
@@ -126,6 +183,9 @@ class BrowserStorageAdapter implements IStorageAdapter {
       mood: input.mood !== undefined ? input.mood : existing?.mood,
       weather: input.weather !== undefined ? input.weather : existing?.weather,
       tags: input.tags !== undefined ? input.tags : existing?.tags,
+      split_rows: input.split_rows !== undefined ? input.split_rows : existing?.split_rows,
+      bg_preset: input.bg_preset !== undefined ? input.bg_preset : existing?.bg_preset,
+      font_preset: input.font_preset !== undefined ? input.font_preset : existing?.font_preset,
       created_at: existing?.created_at || input.created_at || now,
       updated_at: now,
       deleted: input.deleted ?? existing?.deleted ?? 0,
@@ -221,6 +281,42 @@ class BrowserStorageAdapter implements IStorageAdapter {
     blobUrlCache.set(relPath, url);
     return url;
   }
+
+  async saveAnniversary(input: Partial<Anniversary> & { title: string; ann_date: string }): Promise<Anniversary> {
+    const db = await this.getDB();
+    const now = Date.now();
+    const existing = input.id
+      ? await new Promise<Anniversary | undefined>((res, rej) => {
+          const req = db.transaction('anniversaries').objectStore('anniversaries').get(input.id!);
+          req.onsuccess = () => res(req.result as Anniversary | undefined);
+          req.onerror = () => rej(req.error);
+        })
+      : undefined;
+    const item: Anniversary = {
+      id: input.id || uuidv4(),
+      title: input.title,
+      ann_date: input.ann_date,
+      pinned: input.pinned !== undefined ? input.pinned : existing?.pinned ?? 0,
+      sort_order: input.sort_order !== undefined ? input.sort_order : existing?.sort_order ?? now,
+      created_at: existing?.created_at || input.created_at || now,
+      deleted: input.deleted ?? existing?.deleted ?? 0,
+    };
+    return new Promise((res, rej) => {
+      const tx = db.transaction('anniversaries', 'readwrite');
+      tx.objectStore('anniversaries').put(item);
+      tx.oncomplete = () => res(item);
+      tx.onerror = () => rej(tx.error);
+    });
+  }
+
+  async getAnniversaries(): Promise<Anniversary[]> {
+    const db = await this.getDB();
+    return new Promise((res, rej) => {
+      const req = db.transaction('anniversaries').objectStore('anniversaries').getAll();
+      req.onsuccess = () => res((req.result as Anniversary[]).filter(a => a.deleted === 0));
+      req.onerror = () => rej(req.error);
+    });
+  }
 }
 
 class TauriStorageAdapter implements IStorageAdapter {
@@ -255,11 +351,23 @@ class TauriStorageAdapter implements IStorageAdapter {
         updated_at INTEGER NOT NULL,
         deleted INTEGER DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS anniversaries (
+        id TEXT PRIMARY KEY,
+        title TEXT NOT NULL,
+        ann_date TEXT NOT NULL,
+        pinned INTEGER DEFAULT 0,
+        sort_order INTEGER DEFAULT 0,
+        created_at INTEGER NOT NULL,
+        deleted INTEGER DEFAULT 0
+      );
     `);
-    try {
-      await this.db.execute('ALTER TABLE diaries ADD COLUMN tags TEXT');
-    } catch {
-      /* 列已存在 */
+    // 老库迁移：逐列 ALTER，已存在则忽略
+    for (const col of ['tags TEXT', 'split_rows TEXT', 'bg_preset INTEGER', 'font_preset TEXT']) {
+      try {
+        await this.db.execute(`ALTER TABLE diaries ADD COLUMN ${col}`);
+      } catch {
+        /* 列已存在 */
+      }
     }
   }
 
@@ -280,15 +388,19 @@ class TauriStorageAdapter implements IStorageAdapter {
       mood: input.mood !== undefined ? input.mood : existing?.mood,
       weather: input.weather !== undefined ? input.weather : existing?.weather,
       tags: input.tags !== undefined ? input.tags : existing?.tags,
+      split_rows: input.split_rows !== undefined ? input.split_rows : existing?.split_rows,
+      bg_preset: input.bg_preset !== undefined ? input.bg_preset : existing?.bg_preset,
+      font_preset: input.font_preset !== undefined ? input.font_preset : existing?.font_preset,
       created_at: existing?.created_at || input.created_at || now,
       updated_at: now,
       deleted: input.deleted ?? existing?.deleted ?? 0,
     };
     await this.db.execute(
-      `INSERT OR REPLACE INTO diaries (id, diary_date, title, content, diary_book_id, mood, weather, tags, created_at, updated_at, deleted)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      `INSERT OR REPLACE INTO diaries (id, diary_date, title, content, diary_book_id, mood, weather, tags, split_rows, bg_preset, font_preset, created_at, updated_at, deleted)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
       [d.id, d.diary_date, d.title, d.content, d.diary_book_id, d.mood ?? null, d.weather ?? null,
-       d.tags ?? null, d.created_at, d.updated_at, d.deleted]
+       d.tags ?? null, d.split_rows ?? null, d.bg_preset ?? null, d.font_preset ?? null,
+       d.created_at, d.updated_at, d.deleted]
     );
     return d;
   }
@@ -358,6 +470,34 @@ class TauriStorageAdapter implements IStorageAdapter {
       const { convertFileSrc } = await import('@tauri-apps/api/core');
       return convertFileSrc(await join(await appDataDir(), ref));
     }
+  }
+
+  async saveAnniversary(input: Partial<Anniversary> & { title: string; ann_date: string }): Promise<Anniversary> {
+    const now = Date.now();
+    let existing: Anniversary | undefined;
+    if (input.id) {
+      const rows = (await this.db.select('SELECT * FROM anniversaries WHERE id = $1', [input.id])) as Anniversary[];
+      existing = rows[0];
+    }
+    const a: Anniversary = {
+      id: input.id || uuidv4(),
+      title: input.title,
+      ann_date: input.ann_date,
+      pinned: input.pinned !== undefined ? input.pinned : existing?.pinned ?? 0,
+      sort_order: input.sort_order !== undefined ? input.sort_order : existing?.sort_order ?? now,
+      created_at: existing?.created_at || input.created_at || now,
+      deleted: input.deleted ?? existing?.deleted ?? 0,
+    };
+    await this.db.execute(
+      `INSERT OR REPLACE INTO anniversaries (id, title, ann_date, pinned, sort_order, created_at, deleted)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      [a.id, a.title, a.ann_date, a.pinned, a.sort_order, a.created_at, a.deleted]
+    );
+    return a;
+  }
+
+  async getAnniversaries(): Promise<Anniversary[]> {
+    return await this.db.select('SELECT * FROM anniversaries WHERE deleted = 0 ORDER BY pinned DESC, sort_order ASC');
   }
 }
 

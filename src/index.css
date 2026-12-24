@@ -13,6 +13,7 @@
   --accent: #f28ba8;
   --accent-strong: #eb6f92;
   --accent-soft: rgba(242, 139, 168, 0.16);
+  --pink: #eb6f92;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -29,6 +30,7 @@
     --accent: #f59bb5;
     --accent-strong: #f28ba8;
     --accent-soft: rgba(245, 155, 181, 0.2);
+    --pink: #f59bb5;
   }
 }
 
@@ -82,6 +84,13 @@ body {
 }
 .toolbar-btn:active {
   transform: scale(0.92);
+}
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* ===== 编辑器排版 ===== */
@@ -270,4 +279,64 @@ body {
     opacity: 1;
     transform: translateY(0) scale(1);
   }
+}
+
+/* ===== v2：可折叠区域通用动画（日历 / 格式抽屉） ===== */
+.collapse-wrap {
+  max-height: 0;
+  opacity: 0;
+  overflow: hidden;
+  transform: translateY(-6px);
+  transition:
+    max-height 0.34s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-bottom 0.3s ease;
+  margin-bottom: 0;
+}
+.collapse-wrap.open {
+  max-height: 380px;
+  opacity: 1;
+  transform: translateY(0);
+  margin-bottom: 14px;
+}
+.chevron-spin {
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.chevron-spin.open {
+  transform: rotate(180deg);
+}
+
+/* ===== v2：正文背景色卡（暖白 / 奶油 / 鼠尾草 / 樱粉） ===== */
+.bg-preset-0 {
+  background-color: #fcfaf8;
+  background-image: none;
+}
+.bg-preset-1 {
+  background-image: linear-gradient(180deg, #fffaf5, #f9eee4);
+}
+.bg-preset-2 {
+  background-image: linear-gradient(180deg, #f4f7f4, #e7efe8);
+}
+.bg-preset-3 {
+  background-image: linear-gradient(180deg, #fdf2f4, #f8e5ea);
+}
+@media (prefers-color-scheme: dark) {
+  .bg-preset-1 {
+    background-image: linear-gradient(180deg, #2a241f, #241d19);
+  }
+  .bg-preset-2 {
+    background-image: linear-gradient(180deg, #1d241f, #17201b);
+  }
+  .bg-preset-3 {
+    background-image: linear-gradient(180deg, #271e22, #1f181c);
+  }
+}
+
+/* ===== v2：正文字体预设 ===== */
+.font-preset-sans {
+  font-family: "Source Han Sans SC", "Noto Sans SC", "Source Han Sans CN", "思源黑体", sans-serif;
+}
+.font-preset-serif {
+  font-family: "Source Han Serif SC", "Noto Serif SC", "Source Han Serif CN", "思源宋体", serif;
 }

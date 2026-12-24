@@ -1,17 +1,18 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { CalendarDays, Clock, Plus } from 'lucide-react';
-import { storage, Diary, TodoItem } from './lib/storage';
-import { TimelineView } from './components/TimelineView';
-import { CalendarView } from './components/CalendarView';
+import { BookOpen, Clock, Plus } from 'lucide-react';
+import { storage, Diary, TodoItem, Anniversary } from './lib/storage';
+import { DiaryHomeView } from './components/DiaryHomeView';
+import { AnniversaryView } from './components/AnniversaryView';
 import { EditorPage } from './components/EditorPage';
 import { diaristText, countImages, todayStr } from './lib/ui';
 
-type Tab = 'timeline' | 'calendar';
+type Tab = 'diary' | 'anniversary';
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>('timeline');
+  const [tab, setTab] = useState<Tab>('diary');
   const [diaries, setDiaries] = useState<Diary[]>([]);
   const [todos, setTodos] = useState<TodoItem[]>([]);
+  const [anniversaries, setAnniversaries] = useState<Anniversary[]>([]);
   const [editingDiary, setEditingDiary] = useState<Diary | null>(null);
   const [showEditor, setShowEditor] = useState(false);
   const [ready, setReady] = useState(false);
@@ -30,9 +31,10 @@ export default function App() {
 
   const loadData = useCallback(async () => {
     await storage.init();
-    const [d, t] = await Promise.all([storage.getDiaries(), storage.getTodos()]);
+    const [d, t, a] = await Promise.all([storage.getDiaries(), storage.getTodos(), storage.getAnniversaries()]);
     setDiaries(d);
     setTodos(t);
+    setAnniversaries(a);
     setReady(true);
   }, []);
 
@@ -41,7 +43,7 @@ export default function App() {
   useEffect(() => {
     const readHash = () => {
       const h = window.location.hash.replace('#', '') as Tab;
-      if (h === 'timeline' || h === 'calendar') setTab(h);
+      if (h === 'diary' || h === 'anniversary') setTab(h);
     };
     readHash();
     window.addEventListener('hashchange', readHash);
@@ -122,6 +124,22 @@ export default function App() {
     setTodos(prev => prev.filter(t => t.id !== todo.id));
   };
 
+  const handleAddAnniversary = async (title: string, date: string) => {
+    const a = await storage.saveAnniversary({ title, ann_date: date });
+    setAnniversaries(prev => [...prev, a]);
+  };
+
+  const handleTogglePin = async (a: Anniversary) => {
+    const updated = await storage.saveAnniversary({ ...a, pinned: a.pinned === 1 ? 0 : 1 });
+    setAnniversaries(prev => prev.map(x => x.id === updated.id ? updated : x));
+  };
+
+  const handleDeleteAnniversary = async (a: Anniversary) => {
+    if (!window.confirm(`删除纪念日「${a.title}」？`)) return;
+    await storage.saveAnniversary({ ...a, deleted: 1 });
+    setAnniversaries(prev => prev.filter(x => x.id !== a.id));
+  };
+
   useEffect(() => {
     const onPop = () => {
       if (showEditor) closeEditor();
@@ -131,40 +149,37 @@ export default function App() {
   });
 
   const TAB_META = [
-    { key: 'timeline' as Tab, Icon: Clock, label: '时间轴' },
-    { key: 'calendar' as Tab, Icon: CalendarDays, label: '日历' },
+    { key: 'diary' as Tab, Icon: BookOpen, label: '日记' },
+    { key: 'anniversary' as Tab, Icon: Clock, label: '纪念航线' },
   ];
 
   return (
     <div className="min-h-screen max-w-lg mx-auto relative">
-      {tab === 'timeline' && (
-        <TimelineView
+      {tab === 'diary' && (
+        <DiaryHomeView
           diaries={diaries}
           ready={ready}
           today={today}
+          selectedDate={selectedDate}
+          onSelectDate={setSelectedDate}
           onCreate={openEditorForDate}
           onOpenDiary={openDiary}
         />
       )}
-      {tab === 'calendar' && (
-        <CalendarView
-          diaries={diaries}
-          todos={todos}
+      {tab === 'anniversary' && (
+        <AnniversaryView
+          anniversaries={anniversaries}
           today={today}
-          selectedDate={selectedDate}
-          onSelectDate={setSelectedDate}
-          onCreateDiary={openEditorForDate}
-          onOpenDiary={openDiary}
-          onToggleTodo={handleToggleTodo}
-          onDeleteTodo={handleDeleteTodo}
-          onAddTodo={handleAddTodo}
+          onAdd={handleAddAnniversary}
+          onTogglePin={handleTogglePin}
+          onDelete={handleDeleteAnniversary}
         />
       )}
 
       {/* 小猫耳朵悬浮新建按钮 */}
-      {!showEditor && (
+      {!showEditor && tab === 'diary' && (
         <button
-          onClick={() => openEditorForDate(tab === 'calendar' ? selectedDate : today)}
+          onClick={() => openEditorForDate(selectedDate)}
           style={{ bottom: 'calc(var(--safe-bottom) + 92px)' }}
           className="fixed right-1/2 translate-x-[calc(min(50vw,256px)-24px)] z-40 w-14 h-14 rounded-full bg-gradient-to-br from-[#f9a8c0] to-[#eb6f92] text-white shadow-xl shadow-[#eb6f92]/30 flex items-center justify-center active:scale-90 transition-transform"
           title="写日记"
@@ -175,7 +190,7 @@ export default function App() {
         </button>
       )}
 
-      {/* 底部双 Tab 液态玻璃导航（时间轴 / 日历） */}
+      {/* 底部双 Tab 液态玻璃导航（日记 / 纪念航线） */}
       <nav className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none">
         <div className="max-w-lg mx-auto px-4 safe-bottom">
           <div className="pointer-events-auto rounded-[26px] apple-glass">

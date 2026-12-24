@@ -27,6 +27,12 @@ export function diaristText(content: string): string {
       if (!node) return;
       if (node.type === 'text' && node.text) buf.push(node.text);
       if (node.type === 'resizableImage') buf.push('[图片]');
+      if (node.type === 'imageRow' && Array.isArray(node.attrs?.slots)) {
+        for (const slot of node.attrs.slots) {
+          if (slot?.type === 'image') buf.push('[图片]');
+          if (slot?.type === 'text' && slot.content) buf.push(slot.content);
+        }
+      }
       if (Array.isArray(node.content)) node.content.forEach(walk);
     };
     walk(doc);
@@ -38,7 +44,18 @@ export function diaristText(content: string): string {
 
 export function countImages(content: string): number {
   try {
-    return (JSON.stringify(JSON.parse(content)).match(/"resizableImage"/g) || []).length;
+    const doc = JSON.parse(content);
+    let count = 0;
+    const walk = (node: any) => {
+      if (!node) return;
+      if (node.type === 'resizableImage') count += 1;
+      if (node.type === 'imageRow' && Array.isArray(node.attrs?.slots)) {
+        count += node.attrs.slots.filter((s: any) => s?.type === 'image' && s.content).length;
+      }
+      if (Array.isArray(node.content)) node.content.forEach(walk);
+    };
+    walk(doc);
+    return count;
   } catch {
     return 0;
   }

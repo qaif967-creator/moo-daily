@@ -1,8 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, Tag as TagIcon, Check, Plus, Trash2, ChevronDown, ChevronUp, Sparkles } from 'lucide-react';
 import { parseTags, stringifyTags, Diary, TodoItem } from '../lib/storage';
-import { WEATHERS, MOODS } from '../lib/ui';
-import { DiaryEditor } from './editor/DiaryEditor';
+import { WEATHERS, MOODS, diaristText } from '../lib/ui';
+import { DiaryEditor, DiaryEditorHandle } from './editor/DiaryEditor';
+import { FormatDrawer, FontPreset } from './editor/FormatDrawer';
+
+const FONT_CLASS: Record<FontPreset, string> = {
+  system: '',
+  sans: 'font-preset-sans',
+  serif: 'font-preset-serif',
+};
 
 interface Props {
   diary: Diary;
@@ -25,9 +32,19 @@ export const EditorPage: React.FC<Props> = ({
   const [todoDraft, setTodoDraft] = useState('');
   const swipeStartX = useRef<number | null>(null);
 
+  // v2：格式抽屉 / 背景色卡 / 字体预设
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [wordCount, setWordCount] = useState(() => diaristText(diary.content).replace(/\s/g, '').length);
+  const editorRef = useRef<DiaryEditorHandle>(null);
+  const bgPreset = diary.bg_preset ?? 0;
+  const fontPreset: FontPreset = diary.font_preset === 'sans' || diary.font_preset === 'serif' ? diary.font_preset : 'system';
+
   useEffect(() => {
     setTagDraft(parseTags(diary.tags).join(', '));
   }, [diary.id]);
+
+  const patchBg = (n: number) => onPatch({ bg_preset: n });
+  const patchFont = (f: FontPreset) => onPatch({ font_preset: f });
 
   const triggerClose = () => {
     if (closing) return;
@@ -97,7 +114,7 @@ export const EditorPage: React.FC<Props> = ({
         </button>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-5 pb-12">
+      <div className={`flex-1 overflow-y-auto px-5 pb-12 bg-preset-${bgPreset} ${FONT_CLASS[fontPreset]} transition-colors`}>
         <div className="pt-3 pb-1">
           <input
             value={diary.title}
@@ -230,9 +247,38 @@ export const EditorPage: React.FC<Props> = ({
 
         <DiaryEditor
           key={diary.id}
+          ref={editorRef}
           diaryId={diary.id}
           initialContent={diary.content}
-          onChange={onSave}
+          legacySplitRows={diary.split_rows}
+          onChange={(json) => { onSave(json); setWordCount(diaristText(json).replace(/\s/g, '').length); }}
+        />
+      </div>
+
+      {/* v2 底部栏：严格居中对称（中间 ∧ 展开按钮绝对居中，右侧共 X 字） */}
+      <div className="shrink-0 apple-glass border-x-0 border-b-0 safe-bottom px-4 pt-2.5">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+          <div />
+          <button
+            type="button"
+            onClick={() => setDrawerOpen(v => !v)}
+            title="展开 / 收起格式工具"
+            className="justify-self-center w-10 h-7 rounded-full bg-[var(--bg-soft)] text-[var(--text-main)] flex items-center justify-center"
+          >
+            <ChevronUp size={18} className={`chevron-spin ${drawerOpen ? 'open' : ''}`} />
+          </button>
+          <span className="justify-self-end px-3 py-1 rounded-full bg-[var(--bg-soft)] text-[11px] text-[var(--text-sub)] whitespace-nowrap">
+            共 {wordCount} 字
+          </span>
+        </div>
+
+        <FormatDrawer
+          open={drawerOpen}
+          editorRef={editorRef}
+          bgPreset={bgPreset}
+          fontPreset={fontPreset}
+          onBgPreset={patchBg}
+          onFontPreset={patchFont}
         />
       </div>
     </div>
